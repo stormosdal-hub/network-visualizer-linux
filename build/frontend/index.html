@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>netviz — Network Visualizer</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">
+      <span class="logo">◉</span> netviz
+    </div>
+
+    <div class="meta" id="meta">
+      <span class="meta-item"><span class="k">iface</span> <span class="v" id="m-iface">—</span></span>
+      <span class="meta-item"><span class="k">gateway</span> <span class="v" id="m-gateway">—</span></span>
+      <span class="meta-item"><span class="k">subnet</span> <span class="v" id="m-subnet">—</span></span>
+    </div>
+
+    <div class="stats" id="stats">
+      <span class="stat"><b id="s-devices">0</b> devices</span>
+      <span class="stat"><b id="s-links">0</b> links</span>
+      <span class="stat"><b id="s-packets">0</b> packets</span>
+      <span class="stat"><b id="s-bytes">0 B</b> seen</span>
+    </div>
+
+    <div class="controls">
+      <label class="ctl">refresh
+        <select id="interval">
+          <option value="1000">1s</option>
+          <option value="2000" selected>2s</option>
+          <option value="5000">5s</option>
+          <option value="10000">10s</option>
+        </select>
+      </label>
+      <label class="ctl"><input type="checkbox" id="showLabels" checked> labels</label>
+      <button id="pause" class="btn">Pause</button>
+      <button id="relayout" class="btn">Re-layout</button>
+      <span id="status" class="status status-ok">connecting…</span>
+    </div>
+  </header>
+
+  <main>
+    <div id="canvas-wrap">
+      <canvas id="graph"></canvas>
+      <div id="legend">
+        <div class="legend-row"><span class="dot dot-self"></span> this machine</div>
+        <div class="legend-row"><span class="dot dot-gw"></span> gateway / router</div>
+        <div class="legend-row"><span class="dot dot-dev"></span> LAN device</div>
+        <div class="legend-hint">drag to move · scroll to zoom · drag background to pan · click a node</div>
+      </div>
+    </div>
+
+    <aside id="sidebar">
+      <section id="details" class="panel">
+        <div class="panel-head">Device</div>
+        <div id="details-body" class="panel-body empty">Select a device to see details.</div>
+      </section>
+
+      <section id="feed-panel" class="panel">
+        <div class="panel-head">Recent packets</div>
+        <div id="feed" class="panel-body feed"></div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/graph.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
