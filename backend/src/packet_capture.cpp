@@ -137,6 +137,7 @@ void PacketCapture::stop() {
 
 void PacketCapture::run() {
     pcap_t* p = static_cast<pcap_t*>(pcap_);
+    table_.setCaptureAlive(true);
     while (running_) {
         pcap_pkthdr* hdr = nullptr;
         const unsigned char* bytes = nullptr;
@@ -149,6 +150,7 @@ void PacketCapture::run() {
             break;     // PCAP_ERROR or PCAP_ERROR_BREAK
         }
     }
+    table_.setCaptureAlive(false);
 }
 
 void PacketCapture::handle(const pcap_pkthdr* hdr, const unsigned char* bytes) {

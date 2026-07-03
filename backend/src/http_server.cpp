@@ -77,8 +77,15 @@ void sendResponse(int fd, const std::string& status, const std::string& contentT
       << "Cache-Control: no-store\r\n"
       << "Connection: close\r\n\r\n";
     std::string head = h.str();
-    writeAll(fd, head.data(), head.size());
-    if (!body.empty()) writeAll(fd, body.data(), body.size());
+    if (!writeAll(fd, head.data(), head.size())) {
+        std::fprintf(stderr, "[http] failed to write response headers: %s\n",
+                     std::strerror(errno));
+        return;
+    }
+    if (!body.empty() && !writeAll(fd, body.data(), body.size())) {
+        std::fprintf(stderr, "[http] failed to write response body: %s\n",
+                     std::strerror(errno));
+    }
 }
 
 }  // namespace

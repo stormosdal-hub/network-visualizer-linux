@@ -114,7 +114,15 @@ int main(int argc, char** argv) {
         if (a == "-h" || a == "--help") { usage(argv[0]); return 0; }
         else if (a == "-l" || a == "--list") { listInterfaces(); return 0; }
         else if (a == "-i" || a == "--iface")   iface   = next("--iface");
-        else if (a == "-p" || a == "--port")    port    = static_cast<uint16_t>(std::stoi(next("--port")));
+        else if (a == "-p" || a == "--port") {
+            const std::string val = next("--port");
+            try {
+                port = static_cast<uint16_t>(std::stoi(val));
+            } catch (const std::exception&) {
+                std::fprintf(stderr, "Invalid port number: %s\n", val.c_str());
+                return 2;
+            }
+        }
         else if (a == "--host")                 host    = next("--host");
         else if (a == "-w" || a == "--webroot") webRoot = next("--webroot");
         else if (a == "-o" || a == "--oui")     ouiFile = next("--oui");

@@ -54,6 +54,14 @@
     $('m-iface').textContent = snap.meta.interface || '—';
     $('m-gateway').textContent = snap.meta.gateway || '—';
     $('m-subnet').textContent = snap.meta.subnet || '—';
+    const capEl = $('m-capture');
+    if (snap.meta.captureAlive) {
+      capEl.textContent = 'alive';
+      capEl.style.color = 'var(--ok)';
+    } else {
+      capEl.textContent = 'dead';
+      capEl.style.color = 'var(--danger)';
+    }
     $('s-devices').textContent = snap.stats.deviceCount;
     $('s-links').textContent = snap.stats.linkCount;
     $('s-packets').textContent = humanCount(snap.stats.totalPackets);

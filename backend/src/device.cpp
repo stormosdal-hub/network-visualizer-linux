@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <sstream>
 #include <utility>
+#include <vector>
 
 #include "json.hpp"
 
@@ -42,6 +43,8 @@ void DeviceTable::setMeta(const NetInfo& net, const std::string& iface) {
     localMac_  = net.primaryLocalMac();
 }
 
+// PRECONDITION: caller must hold mtx_.  Only ingest() calls this, and
+// ingest() locks mtx_ for its entire scope.
 Device& DeviceTable::deviceFor(const std::string& mac, const OuiDb& oui, double ts) {
     auto it = devices_.find(mac);
     if (it == devices_.end()) {
@@ -109,33 +112,69 @@ void DeviceTable::ingest(const Observation& obs, const NetInfo& net, const OuiDb
 }
 
 std::string DeviceTable::toJson(double now) const {
-    std::lock_guard<std::mutex> lk(mtx_);
+    // Snapshot everything under the lock, then build JSON outside it so
+    // the capture thread is never blocked by string formatting.
+    std::string iface, gateway, subnet, localMac;
+    bool alive = false;
+    size_t devCount = 0, linkCount = 0;
+    uint64_t totPkts = 0, totBytes = 0;
+    double uptime = 0;
+
+    std::vector<std::pair<std::string, Device>> devs;
+    std::vector<Link> lnks;
+    std::vector<Observation> pkts;
+
+    {
+        std::lock_guard<std::mutex> lk(mtx_);
+
+        iface    = iface_;
+        gateway  = gatewayIp_;
+        subnet   = subnet_;
+        localMac = localMac_;
+        alive    = captureAlive_;
+        devCount = devices_.size();
+        linkCount = links_.size();
+        totPkts  = totalPackets_;
+        totBytes = totalBytes_;
+        uptime   = now - startTime_;
+
+        devs.reserve(devices_.size());
+        for (const auto& [mac, d] : devices_) devs.emplace_back(mac, d);
+
+        lnks.reserve(links_.size());
+        for (const auto& [key, l] : links_) lnks.push_back(l);
+
+        pkts.assign(recent_.begin(), recent_.end());
+    }
+
+    // --- build JSON (no lock held) ---
     std::ostringstream o;
 
     o << "{";
 
     // ---- meta ----
     o << "\"meta\":{"
-      << "\"interface\":"      << json::quote(iface_)     << ","
-      << "\"gateway\":"        << json::quote(gatewayIp_) << ","
-      << "\"subnet\":"         << json::quote(subnet_)    << ","
-      << "\"localMachineMac\":" << json::quote(localMac_) << ","
-      << "\"now\":"            << fmtTime(now)            << ","
-      << "\"uptimeSec\":"      << fmtTime(now - startTime_)
+      << "\"interface\":"      << json::quote(iface)     << ","
+      << "\"gateway\":"        << json::quote(gateway)  << ","
+      << "\"subnet\":"         << json::quote(subnet)   << ","
+      << "\"localMachineMac\":" << json::quote(localMac) << ","
+      << "\"captureAlive\":"   << (alive ? "true" : "false") << ","
+      << "\"now\":"            << fmtTime(now)           << ","
+      << "\"uptimeSec\":"      << fmtTime(uptime)
       << "},";
 
     // ---- stats ----
     o << "\"stats\":{"
-      << "\"deviceCount\":" << devices_.size() << ","
-      << "\"linkCount\":"   << links_.size()   << ","
-      << "\"totalPackets\":" << totalPackets_  << ","
-      << "\"totalBytes\":"  << totalBytes_
+      << "\"deviceCount\":" << devCount << ","
+      << "\"linkCount\":"   << linkCount << ","
+      << "\"totalPackets\":" << totPkts << ","
+      << "\"totalBytes\":"  << totBytes
       << "},";
 
     // ---- devices ----
     o << "\"devices\":[";
     bool firstDev = true;
-    for (const auto& [mac, d] : devices_) {
+    for (const auto& [mac, d] : devs) {
         if (!firstDev) o << ",";
         firstDev = false;
         o << "{"
@@ -168,7 +207,7 @@ std::string DeviceTable::toJson(double now) const {
     // ---- links ----
     o << "\"links\":[";
     bool firstLink = true;
-    for (const auto& [key, l] : links_) {
+    for (const auto& l : lnks) {
         if (!firstLink) o << ",";
         firstLink = false;
         o << "{"
@@ -184,7 +223,7 @@ std::string DeviceTable::toJson(double now) const {
     // ---- recent packets (newest first) ----
     o << "\"packets\":[";
     bool firstPkt = true;
-    for (auto it = recent_.rbegin(); it != recent_.rend(); ++it) {
+    for (auto it = pkts.rbegin(); it != pkts.rend(); ++it) {
         const Observation& p = *it;
         if (!firstPkt) o << ",";
         firstPkt = false;

@@ -4,6 +4,7 @@
 // writes via ingest(); the HTTP thread reads via toJson().
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -57,6 +58,10 @@ public:
     // Static facts shown in the UI header. Call once before capture.
     void setMeta(const NetInfo& net, const std::string& iface);
 
+    // Let the capture thread signal whether it is still running.
+    void setCaptureAlive(bool alive) { captureAlive_ = alive; }
+    bool captureAlive() const { return captureAlive_; }
+
     // Fold one parsed packet into the model.
     void ingest(const Observation& obs, const NetInfo& net, const OuiDb& oui);
 
@@ -75,6 +80,8 @@ private:
     uint64_t totalPackets_ = 0;
     uint64_t totalBytes_   = 0;
     double   startTime_    = 0;
+
+    std::atomic<bool> captureAlive_{false};
 
     // Meta (set once).
     std::string iface_;
